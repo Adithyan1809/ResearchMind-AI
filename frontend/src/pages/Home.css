@@ -1,0 +1,161 @@
+/*
+  Home.css
+  ========
+  Styles for the landing page — this is the first thing users see,
+  so it needs to make an impact.
+*/
+
+/* ─── Hero Section ───────────────────────────────────────────── */
+.home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero {
+  text-align: center;
+  padding: var(--space-16) var(--space-6) var(--space-12);
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  animation: fadeInUp 0.4s ease forwards;
+}
+
+.hero__title {
+  margin-bottom: var(--space-6);
+  animation: fadeInUp 0.5s ease forwards;
+}
+
+.hero__title .gradient-text {
+  background: linear-gradient(135deg, var(--color-accent-light) 0%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero__subtitle {
+  font-size: 1.125rem;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-12);
+  line-height: 1.7;
+  animation: fadeInUp 0.6s ease forwards;
+}
+
+/* ─── Search Box ─────────────────────────────────────────────── */
+.hero__search {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto var(--space-8);
+  animation: fadeInUp 0.7s ease forwards;
+}
+
+/* Wrap the input so we can position a search icon inside it */
+.search-input-wrapper {
+  position: relative;
+  flex: 1;
+}
+
+.search-input-wrapper .search-icon {
+  position: absolute;
+  left: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-faint);
+  pointer-events: none;  /* Click passes through to the input */
+  font-size: 1.1rem;
+}
+
+.search-input-wrapper .input {
+  padding-left: var(--space-12);  /* Make room for the icon */
+}
+
+/* ─── Example Queries ────────────────────────────────────────── */
+.hero__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+  animation: fadeInUp 0.8s ease forwards;
+}
+
+.example-chip {
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.example-chip:hover {
+  background: var(--color-surface-2);
+  border-color: var(--color-accent);
+  color: var(--color-accent-light);
+}
+
+/* ─── Features Section ───────────────────────────────────────── */
+.features {
+  width: 100%;
+  max-width: 1100px;
+  padding: 0 var(--space-6) var(--space-16);
+}
+
+.features__title {
+  text-align: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+  margin-bottom: var(--space-8);
+}
+
+.features__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+
+.feature-card {
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: all var(--transition);
+}
+
+.feature-card:hover {
+  border-color: var(--color-border-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+}
+
+.feature-card__icon {
+  font-size: 1.75rem;
+  margin-bottom: var(--space-4);
+  display: block;
+}
+
+.feature-card__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: var(--space-2);
+}
+
+.feature-card__desc {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin: 0;
+}

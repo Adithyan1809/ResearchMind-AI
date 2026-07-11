@@ -1,0 +1,290 @@
+/*
+  services/api.js — API Service Layer
+  =====================================
+  This file is ONLY responsible for talking to external APIs.
+  Components import functions from here — they never write fetch() themselves.
+
+  Why this pattern?
+  - One place to change the API URL if it ever moves
+  - Easy to test in isolation
+  - Components stay focused on display logic, not network logic
+
+  APIs we use (all FREE, no API key needed):
+  ──────────────────────────────────────────
+  Semantic Scholar: https://api.semanticscholar.org
+    → Academic papers with citation counts, abstracts, authors
+    → Returns JSON
+    → Free, no auth, CORS-enabled (works from the browser)
+
+  arXiv: https://export.arxiv.org/api/query
+    → Preprints — very fast, cutting-edge papers
+    → Returns XML (Atom feed) — we parse it with DOMParser
+    → Free, no auth
+*/
+
+/* ─── Constants ─────────────────────────────────────────────── */
+
+/*
+  ⚠️  PROXY URLS — not the real API addresses!
+
+  We use relative paths (/api/...) instead of the full external URLs.
+  Vite intercepts these and forwards them to the real servers.
+  This bypasses CORS in development.
+
+  In production (Phase 6), FastAPI handles this — these URLs change.
+*/
+const SEMANTIC_SCHOLAR_BASE = '/api/semanticscholar/graph/v1'
+const ARXIV_BASE = '/api/arxiv/api/query'
+
+/* ─── Simple In-Memory Cache ────────────────────────────── */
+/*
+  A cache stores results so we don't re-fetch the same query.
+
+  We use a JavaScript Map — like an object, but designed for
+  storing key-value pairs with better performance.
+
+    cache.set('RAG', { data: [...], timestamp: 1720000000000 })
+    cache.get('RAG') → { data: [...], timestamp: 1720000000000 }
+    cache.has('RAG') → true
+
+  TTL (Time To Live) = how long cached data is considered "fresh".
+  After TTL milliseconds, we discard it and fetch fresh data.
+  We use 5 minutes — research papers don't change that fast.
+
+  This cache lives in memory (RAM), so it clears when:
+    - You refresh the page
+    - You close the browser tab
+  In Phase 6 we'll use a real cache (Redis) that persists.
+*/
+const cache = new Map()
+const CACHE_TTL_MS = 5 * 60 * 1000  // 5 minutes in milliseconds
+
+function getCached(key) {
+  if (!cache.has(key)) return null
+
+  const { data, timestamp } = cache.get(key)
+  const isExpired = Date.now() - timestamp > CACHE_TTL_MS
+
+  if (isExpired) {
+    cache.delete(key)  // Clean up stale entry
+    return null
+  }
+
+  return data
+}
+
+function setCached(key, data) {
+  cache.set(key, { data, timestamp: Date.now() })
+}
+
+/*
+  Fields we want Semantic Scholar to include in each paper.
+  Asking for only what we need makes responses smaller and faster.
+*/
+const S2_FIELDS = [
+  'title',
+  'abstract',
+  'authors',
+  'year',
+  'citationCount',
+  'externalIds',   // includes ArXiv ID if the paper is on arXiv
+  'openAccessPdf', // direct PDF link if freely available
+  'publicationTypes',
+].join(',')
+
+
+/* ─── Helper: build a URL with query parameters ─────────────── */
+/*
+  We use URLSearchParams + a template string instead of new URL().
+
+  WHY THE CHANGE:
+    new URL('/relative/path') throws a TypeError — it requires an
+    absolute URL like 'https://...'. When we switched to proxy paths
+    (e.g. '/api/semanticscholar/...'), it crashed silently inside
+    our try/catch and was reported as "could not reach".
+
+  URLSearchParams encodes special characters safely:
+    "GPT & BERT" → "GPT+%26+BERT"
+    "C++ Rust"   → "C%2B%2B+Rust"
+
+  The template string works with both relative paths ('/api/...') and
+  absolute URLs ('https://...'), making it future-proof for Phase 6.
+*/
+function buildUrl(base, params) {
+  const searchParams = new URLSearchParams(params)
+  return `${base}?${searchParams.toString()}`
+}
+
+
+/* ─── Helper: handle fetch errors properly ───────────────────── */
+/*
+  fetch() only throws on NETWORK errors (e.g., no internet).
+  It does NOT throw for HTTP errors like 404 or 500 —
+  we have to check res.ok ourselves. This surprises many beginners!
+*/
+async function safeFetch(url) {
+  const response = await fetch(url)
+
+  if (!response.ok) {
+    // Throw a proper error with the HTTP status code
+    throw new Error(`API error: ${response.status} ${response.statusText}`)
+  }
+
+  return response
+}
+
+
+/* ─── Semantic Scholar Search ────────────────────────────────── */
+/*
+  Searches for academic papers matching the query.
+
+  Parameters:
+    query (string)  — the user's research question
+    limit (number)  — how many papers to fetch (default: 10)
+
+  Returns: Array of paper objects, each with:
+    { id, title, abstract, authors, year, citations, arxivId, pdfUrl }
+
+  We shape (transform) the raw API response into a clean format.
+  This is called "data normalization" — our UI only needs to know
+  one shape of data, regardless of which API it came from.
+*/
+export async function searchSemanticScholar(query, limit = 10) {
+  const url = buildUrl(`${SEMANTIC_SCHOLAR_BASE}/paper/search`, {
+    query,
+    fields: S2_FIELDS,
+    limit,
+  })
+
+  const response = await safeFetch(url)
+  const json = await response.json()
+
+  /*
+    The raw Semantic Scholar response looks like:
+    {
+      total: 1000,
+      data: [
+        {
+          paperId: "abc123",
+          title: "...",
+          abstract: "...",
+          authors: [{ name: "Alice" }, { name: "Bob" }],
+          year: 2024,
+          citationCount: 42,
+          externalIds: { ArXiv: "2401.12345" },
+          openAccessPdf: { url: "https://..." }
+        },
+        ...
+      ]
+    }
+
+    We transform it into a simpler, consistent shape:
+  */
+  return (json.data || []).map((paper) => ({
+    id:        paper.paperId,
+    title:     paper.title     || 'Untitled',
+    abstract:  paper.abstract  || 'No abstract available.',
+    authors:   (paper.authors  || []).map((a) => a.name),
+    year:      paper.year      || null,
+    citations: paper.citationCount || 0,
+    arxivId:   paper.externalIds?.ArXiv || null,
+    pdfUrl:    paper.openAccessPdf?.url || null,
+    source:    'Semantic Scholar',
+  }))
+}
+
+
+/* ─── arXiv Search ───────────────────────────────────────────── */
+/*
+  arXiv uses an XML (Atom) format, not JSON.
+  We parse it using the browser's built-in DOMParser.
+
+  DOMParser works just like parsing HTML — you can use
+  querySelector() on the XML tree to pull out data.
+*/
+export async function searchArxiv(query, limit = 5) {
+  const url = buildUrl(ARXIV_BASE, {
+    search_query: `all:${query}`,
+    start: 0,
+    max_results: limit,
+    sortBy: 'relevance',
+    sortOrder: 'descending',
+  })
+
+  const response = await safeFetch(url)
+  const xmlText = await response.text()  // arXiv sends text/xml, not JSON
+
+  // Parse the XML string into a DOM tree we can query
+  const parser = new DOMParser()
+  const xml = parser.parseFromString(xmlText, 'application/xml')
+
+  // Each paper is an <entry> element in the Atom feed
+  const entries = Array.from(xml.querySelectorAll('entry'))
+
+  return entries.map((entry) => {
+    // querySelector works on XML just like on HTML
+    const id       = entry.querySelector('id')?.textContent?.trim() || ''
+    const title    = entry.querySelector('title')?.textContent?.trim() || 'Untitled'
+    const abstract = entry.querySelector('summary')?.textContent?.trim() || ''
+    const year     = entry.querySelector('published')?.textContent?.slice(0, 4) || null
+
+    const authors  = Array.from(entry.querySelectorAll('author name'))
+                         .map((n) => n.textContent?.trim())
+
+    // arXiv IDs look like: http://arxiv.org/abs/2401.12345v1
+    // We extract just the "2401.12345" part
+    const arxivId  = id.replace(/http:\/\/arxiv\.org\/abs\//, '').replace(/v\d+$/, '')
+
+    return {
+      id:        arxivId || id,
+      title,
+      abstract,
+      authors,
+      year,
+      citations: null,   // arXiv doesn't provide citation counts
+      arxivId,
+      pdfUrl:    `https://arxiv.org/pdf/${arxivId}`,
+      source:    'arXiv',
+    }
+  })
+}
+
+
+/* ─── Combined Search (with cache) ───────────────────────── */
+export async function searchAll(query) {
+  const cacheKey = query.trim().toLowerCase()
+
+  // 1. Check cache first — return instantly if we have fresh data
+  const cached = getCached(cacheKey)
+  if (cached) {
+    console.log(`[Cache HIT] "${query}" — skipping API calls`)
+    return cached
+  }
+
+  console.log(`[Cache MISS] "${query}" — fetching from APIs`)
+
+  // 2. Run BOTH requests in parallel
+  //    Promise.allSettled: waits for both, doesn't fail if one errors
+  const [s2Result, arxivResult] = await Promise.allSettled([
+    searchSemanticScholar(query, 8),
+    searchArxiv(query, 5),
+  ])
+
+  const s2Papers    = s2Result.status    === 'fulfilled' ? s2Result.value    : []
+  const arxivPapers = arxivResult.status === 'fulfilled' ? arxivResult.value : []
+
+  const result = {
+    papers: [...s2Papers, ...arxivPapers],
+    errors: {
+      semanticScholar: s2Result.status    === 'rejected' ? s2Result.reason.message    : null,
+      arxiv:           arxivResult.status === 'rejected' ? arxivResult.reason.message : null,
+    },
+  }
+
+  // 3. Only cache if we got at least some results
+  if (result.papers.length > 0) {
+    setCached(cacheKey, result)
+  }
+
+  return result
+}

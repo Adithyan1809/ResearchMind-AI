@@ -1,0 +1,46 @@
+# ResearchMind AI — .gitignore
+# ================================
+# This file tells Git which files/folders to NEVER track.
+# People who clone your repo will run "npm install" to get node_modules back.
+
+# ─── Node.js ─────────────────────────────────────────────────────
+node_modules/          # 29,000+ files — NEVER commit these
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ─── Build Output ────────────────────────────────────────────────
+dist/                  # Vite's production build output
+build/
+.next/                 # Next.js (Phase 7)
+out/
+
+# ─── Environment Variables ────────────────────────────────────────
+# VERY IMPORTANT: .env files contain API keys and secrets.
+# If you commit these, anyone who sees your repo can steal your keys.
+.env
+.env.local
+.env.development.local
+.env.production.local
+.env*.local
+
+# ─── Editor & OS Files ───────────────────────────────────────────
+.DS_Store              # macOS folder metadata
+Thumbs.db              # Windows thumbnail cache
+*.log
+
+# ─── IDE Config ──────────────────────────────────────────────────
+.vscode/settings.json  # Personal editor preferences (keep extensions.json)
+.idea/
+
+# ─── Python (for Phase 6 backend) ────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# ─── Misc ────────────────────────────────────────────────────────
+*.tmp
+.cache/
