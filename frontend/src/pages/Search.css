@@ -1,5 +1,40 @@
 /* Search.css — Full styles for Phase 2 */
 
+/* ─── Generate Report Bar ────────────────────────────────────── */
+/*
+  This bar appears above the results when papers are loaded.
+  It's the primary CTA (Call To Action) for Phase 3 — triggering Gemini.
+*/
+.generate-report-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background: linear-gradient(135deg,
+    rgba(124, 58, 237, 0.12) 0%,
+    rgba(59, 130, 246, 0.08) 100%
+  );
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-6);
+  flex-wrap: wrap;
+}
+
+.generate-report-bar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.generate-report-bar__left strong {
+  display: block;
+  font-size: 0.9375rem;
+  color: var(--color-text);
+  margin-bottom: 2px;
+}
+
+
 /* ─── Page Header ────────────────────────────────────────────── */
 .search-header {
   margin-bottom: var(--space-8);

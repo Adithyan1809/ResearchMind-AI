@@ -23,9 +23,10 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 // Import our components and pages
-import Navbar from './components/Navbar'
+import Navbar  from './components/Navbar'
 import Home    from './pages/Home'
 import Search  from './pages/Search'
+import Report  from './pages/Report'
 import History from './pages/History'
 
 function App() {
@@ -50,7 +51,10 @@ function App() {
         <Route path="/" element={<Home />} />
 
         {/* path="/search" → Search page */}
-        <Route path="/search" element={<Search />} />
+        <Route path="/search"  element={<Search />} />
+
+        {/* path="/report" → Report page (receives papers via router state) */}
+        <Route path="/report"  element={<Report />} />
 
         {/* path="/history" → History page */}
         <Route path="/history" element={<History />} />
