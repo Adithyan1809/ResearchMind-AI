@@ -36,6 +36,14 @@
 const SEMANTIC_SCHOLAR_BASE = '/api/semanticscholar/graph/v1'
 const ARXIV_BASE = '/api/arxiv/api/query'
 
+/*
+  Optional Semantic Scholar API key.
+  Free to request at: https://www.semanticscholar.org/product/api
+  Add to .env as: VITE_S2_API_KEY=your_key_here
+  Without it: ~1 req/5min (very strict). With it: 100 req/min.
+*/
+const S2_API_KEY = import.meta.env.VITE_S2_API_KEY || null
+
 /* ─── Simple In-Memory Cache ────────────────────────────── */
 /*
   A cache stores results so we don't re-fetch the same query.
@@ -116,17 +124,26 @@ function buildUrl(base, params) {
 }
 
 
-/* ─── Helper: handle fetch errors properly ───────────────────── */
+/* ─── Helper: handle fetch errors properly ───────────────── */
 /*
   fetch() only throws on NETWORK errors (e.g., no internet).
   It does NOT throw for HTTP errors like 404 or 500 —
   we have to check res.ok ourselves. This surprises many beginners!
+
+  We now accept optional `options` (e.g., { headers: {...} })
+  so callers can pass API keys, content-type, etc.
+
+  🧠 HTTP Headers concept:
+    Headers are metadata sent alongside a request.
+    Common ones:
+      Content-Type: application/json   ← "I'm sending JSON"
+      Authorization: Bearer token123   ← "Here's my auth token"
+      x-api-key: abc123               ← Semantic Scholar uses this pattern
 */
-async function safeFetch(url) {
-  const response = await fetch(url)
+async function safeFetch(url, options = {}) {
+  const response = await fetch(url, options)
 
   if (!response.ok) {
-    // Throw a proper error with the HTTP status code
     throw new Error(`API error: ${response.status} ${response.statusText}`)
   }
 
@@ -156,7 +173,16 @@ export async function searchSemanticScholar(query, limit = 10) {
     limit,
   })
 
-  const response = await safeFetch(url)
+  /*
+    Pass the API key as an HTTP header if we have one.
+    x-api-key is Semantic Scholar's custom auth header.
+    Without it: very strict rate limits (~1 req/5min)
+    With it:    100 requests/minute — more than enough
+  */
+  const headers = {}
+  if (S2_API_KEY) headers['x-api-key'] = S2_API_KEY
+
+  const response = await safeFetch(url, { headers })
   const json = await response.json()
 
   /*
@@ -267,7 +293,7 @@ export async function searchAll(query) {
   //    Promise.allSettled: waits for both, doesn't fail if one errors
   const [s2Result, arxivResult] = await Promise.allSettled([
     searchSemanticScholar(query, 8),
-    searchArxiv(query, 5),
+    searchArxiv(query, 10),   // ← bumped from 5 to 10 (arXiv never rate-limits us)
   ])
 
   const s2Papers    = s2Result.status    === 'fulfilled' ? s2Result.value    : []

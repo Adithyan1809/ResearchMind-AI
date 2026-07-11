@@ -220,6 +220,21 @@ function Search() {
   }
 
   /*
+    Navigate to /report, passing papers + query as router STATE.
+    Router state is a way to send data between pages without
+    putting it in the URL. The Report page reads it with useLocation().state
+
+    Why not URL params? Paper abstracts are hundreds of characters each.
+    13 papers × 300 chars = ~4000 chars in the URL — browsers have limits
+    (~2000 chars) and it looks terrible. Router state has no such limit.
+  */
+  function handleGenerateReport() {
+    navigate('/report', {
+      state: { query, papers }
+    })
+  }
+
+  /*
     DERIVED STATE — don't put this in useState!
     We compute filtered papers from existing state.
     If we stored it in useState, we'd have to keep it in sync manually.
@@ -295,6 +310,26 @@ function Search() {
         {/* ── Results ── */}
         {!loading && papers.length > 0 && (
           <>
+            {/* ✨ Generate Report action bar — prominent, above results */}
+            <div className="generate-report-bar">
+              <div className="generate-report-bar__left">
+                <span style={{ fontSize: '1.25rem' }}>🤖</span>
+                <div>
+                  <strong>{papers.length} papers ready</strong>
+                  <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+                    Let Gemini AI read and synthesize these into a structured report
+                  </p>
+                </div>
+              </div>
+              <button
+                id="generate-report-btn"
+                className="btn btn-primary"
+                onClick={handleGenerateReport}
+              >
+                🚀 Generate Report
+              </button>
+            </div>
+
             {/* Source filter tabs */}
             <div className="source-tabs">
               {[
