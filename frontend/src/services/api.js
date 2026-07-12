@@ -276,6 +276,23 @@ export async function searchArxiv(query, limit = 5) {
 }
 
 
+/* ─── Backend API URL ─────────────────────────────────────── */
+/*
+  In Phase 4, ALL external API calls move to our FastAPI backend.
+  The browser now only talks to OUR server — never directly to arXiv/S2.
+
+  Benefits:
+    ✅ No more CORS issues (browser ↔ our server is always allowed)
+    ✅ No more 429s from S2 (server-to-server gets higher rate limits)
+    ✅ API keys stay on the server, never exposed in browser
+
+  In production this would be an environment variable pointing to
+  your deployed server URL (e.g., https://api.researchmind.ai).
+  For local dev we hardcode localhost:8000.
+*/
+const BACKEND_URL = 'http://localhost:8000'
+
+
 /* ─── Combined Search (with cache) ───────────────────────── */
 export async function searchAll(query) {
   const cacheKey = query.trim().toLowerCase()
@@ -287,25 +304,16 @@ export async function searchAll(query) {
     return cached
   }
 
-  console.log(`[Cache MISS] "${query}" — fetching from APIs`)
+  console.log(`[Cache MISS] "${query}" — calling FastAPI backend`)
 
-  // 2. Run BOTH requests in parallel
-  //    Promise.allSettled: waits for both, doesn't fail if one errors
-  const [s2Result, arxivResult] = await Promise.allSettled([
-    searchSemanticScholar(query, 8),
-    searchArxiv(query, 10),   // ← bumped from 5 to 10 (arXiv never rate-limits us)
-  ])
-
-  const s2Papers    = s2Result.status    === 'fulfilled' ? s2Result.value    : []
-  const arxivPapers = arxivResult.status === 'fulfilled' ? arxivResult.value : []
-
-  const result = {
-    papers: [...s2Papers, ...arxivPapers],
-    errors: {
-      semanticScholar: s2Result.status    === 'rejected' ? s2Result.reason.message    : null,
-      arxiv:           arxivResult.status === 'rejected' ? arxivResult.reason.message : null,
-    },
-  }
+  // 2. Single call to our backend — it handles both arXiv + S2 internally
+  //    This replaces the old Promise.allSettled([searchS2(), searchArxiv()])
+  //    The backend returns the SAME shape: { papers: [...], errors: {...} }
+  //    so nothing else in the codebase needs to change.
+  const response = await safeFetch(
+    `${BACKEND_URL}/api/search?q=${encodeURIComponent(query)}`
+  )
+  const result = await response.json()
 
   // 3. Only cache if we got at least some results
   if (result.papers.length > 0) {
