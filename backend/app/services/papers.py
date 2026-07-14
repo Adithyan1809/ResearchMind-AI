@@ -23,6 +23,7 @@ from xml.etree import ElementTree as ET
 import httpx
 # pyrefly: ignore [missing-import]
 from app.core.logging_config import logger
+from app.services.tavily import search_tavily
 
 
 # ─── Constants ───────────────────────────────────────────────────
@@ -162,10 +163,10 @@ async def search_arxiv(query: str, limit: int = 10) -> list:
 # ─── Combined Search ─────────────────────────────────────────────
 async def search_all(query: str) -> dict:
     """
-    Runs BOTH searches concurrently and merges results.
+    Runs ALL searches concurrently and merges results.
 
     asyncio.gather() is Python's Promise.allSettled() equivalent.
-    `return_exceptions=True` means if one fails, the other still runs.
+    `return_exceptions=True` means if one fails, the others still run.
     Without it, a single failure would cancel everything (like Promise.all).
 
     The results list will contain either the return value OR an Exception object.
@@ -174,20 +175,23 @@ async def search_all(query: str) -> dict:
     results = await asyncio.gather(
         search_semantic_scholar(query, 8),
         search_arxiv(query, 10),
-        return_exceptions=True,# ← don't fail if one source errors
+        search_tavily(query, 3), # Add web search!
+        return_exceptions=True,
     )
 
-    s2_result, arxiv_result = results
+    s2_result, arxiv_result, tavily_result = results
 
     # isinstance(x, Exception) checks if x is an error object
     s2_papers    = [] if isinstance(s2_result,    Exception) else s2_result
     arxiv_papers = [] if isinstance(arxiv_result, Exception) else arxiv_result
+    tavily_items = [] if isinstance(tavily_result, Exception) else tavily_result
 
     errors = {}
     if isinstance(s2_result,    Exception): errors["semanticScholar"] = str(s2_result)
     if isinstance(arxiv_result, Exception): errors["arxiv"]           = str(arxiv_result)
+    if isinstance(tavily_result, Exception): errors["tavily"]         = str(tavily_result)
 
     return {
-        "papers": [*s2_papers, *arxiv_papers],  # [*list1, *list2] = JS [...list1, ...list2]
+        "papers": [*tavily_items, *s2_papers, *arxiv_papers],  # Put Tavily web results at the top!
         "errors": errors,
     }
