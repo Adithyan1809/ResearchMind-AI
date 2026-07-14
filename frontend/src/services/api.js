@@ -322,3 +322,27 @@ export async function searchAll(query) {
 
   return result
 }
+
+
+/* ─── Report Persistence ──────────────────────────────────── */
+
+export async function saveReport(query, content, paperCount) {
+  const response = await safeFetch(`${BACKEND_URL}/api/report/save`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, content, paper_count: paperCount })
+  })
+  return response.json()
+}
+
+export async function fetchHistory() {
+  const response = await safeFetch(`${BACKEND_URL}/api/history`)
+  return response.json()  // { reports: [...] }
+}
+
+export async function deleteReport(id) {
+  const response = await safeFetch(`${BACKEND_URL}/api/report/${id}`, {
+    method: 'DELETE'
+  })
+  return response.json()  // { deleted: true, id: "..." }
+}
