@@ -87,3 +87,42 @@ async def search_papers(
         # instead of a 500 Internal Server Error with a Python traceback.
         # status_code=502 = "Bad Gateway" — we tried to reach an upstream API and failed.
         raise HTTPException(status_code=502, detail=str(e))
+
+
+# ─── Report Generation Route (Streaming) ──────────────────────
+
+from pydantic import BaseModel
+from typing import List, Optional
+from fastapi.responses import StreamingResponse
+from app.services.gemini import generate_report_stream
+
+# Pydantic models define the expected shape of incoming JSON requests.
+# FastAPI will automatically validate the request body against this model.
+class Paper(BaseModel):
+    id: Optional[str] = None
+    title: str
+    abstract: Optional[str] = None
+    authors: List[str] = []
+    year: Optional[int] = None
+    citations: Optional[int] = None
+    source: str
+
+class ReportRequest(BaseModel):
+    query: str
+    papers: List[Paper]
+
+@app.post("/api/report")
+async def generate_report(request: ReportRequest):
+    """
+    Generate an AI research report using Gemini.
+    
+    This endpoint streams the response back to the client using Server-Sent Events (SSE).
+    """
+    logger.info(f"Report generation started | Query: {request.query}")
+    
+    # We pass the generator function directly to StreamingResponse.
+    # media_type="text/event-stream" is the standard for Server-Sent Events (SSE).
+    return StreamingResponse(
+        generate_report_stream(request.query, [p.model_dump() for p in request.papers]),
+        media_type="text/event-stream"
+    )
